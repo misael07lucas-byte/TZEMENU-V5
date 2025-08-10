@@ -1,0 +1,236 @@
+-- LocalScript - StarterPlayerScripts
+-- 📌 TZMENU COMPLETO - Aimlock, ESP, Infinite Jump, Kill Nearest, Tracers, Show Health, God Mode
+-- Feito para uso local (client-side)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+local TweenService = game:GetService("TweenService")
+
+-- Variáveis
+local aimlockEnabled = false
+local espEnabled = false
+local infJumpEnabled = false
+local killNearestEnabled = false
+local tracersEnabled = false
+local healthEnabled = false
+local godModeEnabled = false
+
+local MenuOpen = false
+
+-- Função: Pega inimigo mais próximo
+local function getClosestEnemy()
+    local closest
+    local shortest = math.huge
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local pos = player.Character.HumanoidRootPart.Position
+            local distance = (pos - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+            if distance < shortest then
+                shortest = distance
+                closest = player
+            end
+        end
+    end
+    return closest
+end
+
+-- Aimlock
+RunService.RenderStepped:Connect(function()
+    if aimlockEnabled then
+        local target = getClosestEnemy()
+        if target and target.Character:FindFirstChild("Head") then
+            Camera.CFrame = CFrame.new(Camera.CFrame.Position, target.Character.Head.Position)
+        end
+    end
+end)
+
+-- ESP Vermelho
+local function enableESP()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            if not player.Character:FindFirstChild("ESPHighlight") then
+                local highlight = Instance.new("Highlight", player.Character)
+                highlight.Name = "ESPHighlight"
+                highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight.FillTransparency = 0.5
+            end
+        end
+    end
+end
+local function disableESP()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player.Character and player.Character:FindFirstChild("ESPHighlight") then
+            player.Character.ESPHighlight:Destroy()
+        end
+    end
+end
+
+-- Infinite Jump
+UserInputService.JumpRequest:Connect(function()
+    if infJumpEnabled then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState("Jumping")
+    end
+end)
+
+-- Kill Nearest
+local function killNearest()
+    local target = getClosestEnemy()
+    if target and target.Character and target.Character:FindFirstChild("Humanoid") then
+        target.Character.Humanoid.Health = 0
+    end
+end
+
+-- Tracers
+local tracerLines = {}
+RunService.RenderStepped:Connect(function()
+    if tracersEnabled then
+        for _, line in pairs(tracerLines) do
+            line:Remove()
+        end
+        tracerLines = {}
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                local line = Drawing.new("Line")
+                line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                local pos, onScreen = Camera:WorldToViewportPoint(player.Character.HumanoidRootPart.Position)
+                if onScreen then
+                    line.To = Vector2.new(pos.X, pos.Y)
+                    line.Color = Color3.fromRGB(255, 0, 0)
+                    line.Thickness = 2
+                    line.Visible = true
+                end
+                table.insert(tracerLines, line)
+            end
+        end
+    else
+        for _, line in pairs(tracerLines) do
+            line:Remove()
+        end
+        tracerLines = {}
+    end
+end)
+
+-- Mostrar Vida
+local billboardGuiList = {}
+local function enableHealth()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+            if not player.Character.Head:FindFirstChild("HealthBillboard") then
+                local billboard = Instance.new("BillboardGui", player.Character.Head)
+                billboard.Name = "HealthBillboard"
+                billboard.Size = UDim2.new(0, 100, 0, 20)
+                billboard.StudsOffset = Vector3.new(0, 2, 0)
+                billboard.AlwaysOnTop = true
+                local textLabel = Instance.new("TextLabel", billboard)
+                textLabel.Size = UDim2.new(1, 0, 1, 0)
+                textLabel.BackgroundTransparency = 1
+                textLabel.TextColor3 = Color3.fromRGB(255, 0, 0)
+                textLabel.TextScaled = true
+                RunService.RenderStepped:Connect(function()
+                    if player.Character and player.Character:FindFirstChild("Humanoid") then
+                        textLabel.Text = math.floor(player.Character.Humanoid.Health) .. " HP"
+                    end
+                end)
+                table.insert(billboardGuiList, billboard)
+            end
+        end
+    end
+end
+local function disableHealth()
+    for _, gui in pairs(billboardGuiList) do
+        gui:Destroy()
+    end
+    billboardGuiList = {}
+end
+
+-- God Mode
+local function enableGodMode()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid.Name = "GodHumanoid"
+        local newHumanoid = LocalPlayer.Character.GodHumanoid:Clone()
+        newHumanoid.Parent = LocalPlayer.Character
+        newHumanoid.Name = "Humanoid"
+        LocalPlayer.Character.GodHumanoid:Destroy()
+    end
+end
+
+-- 📌 GUI
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.ResetOnSpawn = false
+
+-- Botão abrir
+local openButton = Instance.new("ImageButton", ScreenGui)
+openButton.Size = UDim2.new(0, 60, 0, 60)
+openButton.Position = UDim2.new(0, 10, 0.5, -30)
+openButton.Image = "rbxassetid://YOUR_ICON_ID" -- Coloque o ID do ícone
+openButton.BackgroundTransparency = 1
+openButton.Draggable = true
+
+-- Menu principal
+local mainFrame = Instance.new("Frame", ScreenGui)
+mainFrame.Size = UDim2.new(0, 250, 0, 350)
+mainFrame.Position = UDim2.new(0.5, -125, 0.5, -175)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.Visible = false
+mainFrame.ClipsDescendants = true
+mainFrame.Active = true
+
+local UICorner = Instance.new("UICorner", mainFrame)
+UICorner.CornerRadius = UDim.new(0, 10)
+
+local title = Instance.new("TextLabel", mainFrame)
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundTransparency = 1
+title.Text = "TZMENU"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextScaled = true
+
+-- Função de criar toggle
+local function createToggle(name, yPos, callback)
+    local btn = Instance.new("TextButton", mainFrame)
+    btn.Size = UDim2.new(0.9, 0, 0, 30)
+    btn.Position = UDim2.new(0.05, 0, 0, yPos)
+    btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    btn.Text = name .. ": OFF"
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextScaled = true
+    btn.MouseButton1Click:Connect(function()
+        local state = callback()
+        btn.Text = name .. ": " .. (state and "ON" or "OFF")
+        btn.BackgroundColor3 = state and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(50, 50, 50)
+    end)
+end
+
+-- Criar todos os toggles
+createToggle("Aimlock", 50, function() aimlockEnabled = not aimlockEnabled return aimlockEnabled end)
+createToggle("ESP", 90, function()
+    espEnabled = not espEnabled
+    if espEnabled then enableESP() else disableESP() end
+    return espEnabled
+end)
+createToggle("Infinite Jump", 130, function() infJumpEnabled = not infJumpEnabled return infJumpEnabled end)
+createToggle("Kill Nearest", 170, function()
+    killNearest()
+    return false
+end)
+createToggle("Tracers", 210, function() tracersEnabled = not tracersEnabled return tracersEnabled end)
+createToggle("Show Health", 250, function()
+    healthEnabled = not healthEnabled
+    if healthEnabled then enableHealth() else disableHealth() end
+    return healthEnabled
+end)
+createToggle("God Mode", 290, function()
+    godModeEnabled = not godModeEnabled
+    if godModeEnabled then enableGodMode() end
+    return godModeEnabled
+end)
+
+-- Abrir/Fechar menu
+openButton.MouseButton1Click:Connect(function()
+    MenuOpen = not MenuOpen
+    mainFrame.Visible = MenuOpen
+end)
